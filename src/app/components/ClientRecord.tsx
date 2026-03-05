@@ -1,11 +1,5 @@
-import React, { useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
-import { Button } from './ui/Button';
-import { Card, CardHeader, CardContent, CardFooter } from './ui/Card';
-import { Input } from './ui/Input';
-import { Select } from './ui/Select';
-import { Tabs } from './ui/Tabs';
-import { ProgressBar } from './ui/ProgressBar';
+import { useState } from 'react';
+import { Container, Card, Button, Form, Row, Col, Tab, Tabs, ProgressBar } from 'react-bootstrap';
 
 interface ClientRecordProps {
   onBack: () => void;
@@ -13,282 +7,295 @@ interface ClientRecordProps {
 }
 
 export function ClientRecord({ onBack, onNext }: ClientRecordProps) {
-  const [activeTab, setActiveTab] = useState('personal');
   const [personalData, setPersonalData] = useState({
-    rfc: '',
-    curp: '',
-    birthdate: '',
-    phone: '',
-    email: '',
-    maritalStatus: ''
+    rfc: '', curp: '', birthdate: '', phone: '', email: '', maritalStatus: '',
   });
-  
   const [laboralData, setLaboralData] = useState({
-    company: '',
-    position: '',
-    seniority: '',
-    monthlyIncome: '',
-    employmentType: ''
+    company: '', position: '', seniority: '', monthlyIncome: '', employmentType: '',
   });
-  
   const [financialData, setFinancialData] = useState({
-    bankAccount: '',
-    bank: '',
-    hasDebts: '',
-    monthlyDebts: '',
-    hasSavings: ''
+    bank: '', bankAccount: '', hasDebts: '', monthlyDebts: '', hasSavings: '',
   });
-  
-  const maritalStatusOptions = [
-    { value: 'soltero', label: 'Soltero(a)' },
-    { value: 'casado', label: 'Casado(a)' },
-    { value: 'union-libre', label: 'Unión libre' },
-    { value: 'divorciado', label: 'Divorciado(a)' },
-    { value: 'viudo', label: 'Viudo(a)' }
+
+  const progressSections = [
+    Object.values(personalData).filter(Boolean).length >= 4,
+    Object.values(laboralData).filter(Boolean).length >= 3,
+    Object.values(financialData).filter(Boolean).length >= 3,
   ];
-  
-  const employmentTypeOptions = [
-    { value: 'planta', label: 'Planta / Base' },
-    { value: 'contrato', label: 'Por contrato' },
-    { value: 'temporal', label: 'Temporal' },
-    { value: 'independiente', label: 'Independiente' }
-  ];
-  
-  const bankOptions = [
-    { value: 'bbva', label: 'BBVA' },
-    { value: 'santander', label: 'Santander' },
-    { value: 'banamex', label: 'Citibanamex' },
-    { value: 'banorte', label: 'Banorte' },
-    { value: 'scotiabank', label: 'Scotiabank' },
-    { value: 'hsbc', label: 'HSBC' }
-  ];
-  
-  const calculateProgress = () => {
-    let completed = 0;
-    const total = 3;
-    
-    const personalFields = Object.values(personalData);
-    if (personalFields.filter(v => v).length >= 4) completed++;
-    
-    const laboralFields = Object.values(laboralData);
-    if (laboralFields.filter(v => v).length >= 3) completed++;
-    
-    const financialFields = Object.values(financialData);
-    if (financialFields.filter(v => v).length >= 3) completed++;
-    
-    return { current: completed, total };
-  };
-  
-  const progress = calculateProgress();
-  
-  const tabs = [
-    {
-      id: 'personal',
-      label: 'Datos Personales',
-      content: (
-        <div className="space-y-6">
-          <p className="text-sm text-gray-600">
-            Información personal del cliente. Esta información se utilizará para todos los bancos.
-          </p>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Input
-              label="RFC"
-              value={personalData.rfc}
-              onChange={(e) => setPersonalData({ ...personalData, rfc: e.target.value.toUpperCase() })}
-              placeholder="XAXX010101000"
-              maxLength={13}
-              helperText="13 caracteres con homoclave"
-            />
-            <Input
-              label="CURP"
-              value={personalData.curp}
-              onChange={(e) => setPersonalData({ ...personalData, curp: e.target.value.toUpperCase() })}
-              placeholder="XAXX010101HDFXXX00"
-              maxLength={18}
-              helperText="18 caracteres"
-            />
-            <Input
-              label="Fecha de nacimiento"
-              type="date"
-              value={personalData.birthdate}
-              onChange={(e) => setPersonalData({ ...personalData, birthdate: e.target.value })}
-            />
-            <Input
-              label="Teléfono"
-              type="tel"
-              value={personalData.phone}
-              onChange={(e) => setPersonalData({ ...personalData, phone: e.target.value })}
-              placeholder="5512345678"
-              helperText="10 dígitos"
-            />
-            <Input
-              label="Correo electrónico"
-              type="email"
-              value={personalData.email}
-              onChange={(e) => setPersonalData({ ...personalData, email: e.target.value })}
-              placeholder="correo@ejemplo.com"
-            />
-            <Select
-              label="Estado civil"
-              value={personalData.maritalStatus}
-              onChange={(e) => setPersonalData({ ...personalData, maritalStatus: e.target.value })}
-              options={maritalStatusOptions}
-            />
-          </div>
-        </div>
-      )
-    },
-    {
-      id: 'laboral',
-      label: 'Datos Laborales',
-      content: (
-        <div className="space-y-6">
-          <p className="text-sm text-gray-600">
-            Información laboral y de ingresos del cliente.
-          </p>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Input
-              label="Empresa / Razón social"
-              value={laboralData.company}
-              onChange={(e) => setLaboralData({ ...laboralData, company: e.target.value })}
-              placeholder="Nombre de la empresa"
-              className="md:col-span-2"
-            />
-            <Input
-              label="Puesto / Cargo"
-              value={laboralData.position}
-              onChange={(e) => setLaboralData({ ...laboralData, position: e.target.value })}
-              placeholder="Gerente, Analista, etc."
-            />
-            <Input
-              label="Antigüedad (años)"
-              type="number"
-              value={laboralData.seniority}
-              onChange={(e) => setLaboralData({ ...laboralData, seniority: e.target.value })}
-              placeholder="3"
-              helperText="Años en la empresa actual"
-            />
-            <Input
-              label="Ingreso mensual neto"
-              type="number"
-              value={laboralData.monthlyIncome}
-              onChange={(e) => setLaboralData({ ...laboralData, monthlyIncome: e.target.value })}
-              placeholder="35000"
-              helperText="Ingreso neto después de deducciones"
-            />
-            <Select
-              label="Tipo de contratación"
-              value={laboralData.employmentType}
-              onChange={(e) => setLaboralData({ ...laboralData, employmentType: e.target.value })}
-              options={employmentTypeOptions}
-            />
-          </div>
-        </div>
-      )
-    },
-    {
-      id: 'financial',
-      label: 'Datos Financieros',
-      content: (
-        <div className="space-y-6">
-          <p className="text-sm text-gray-600">
-            Información bancaria y situación financiera del cliente.
-          </p>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Select
-              label="Banco principal"
-              value={financialData.bank}
-              onChange={(e) => setFinancialData({ ...financialData, bank: e.target.value })}
-              options={bankOptions}
-              helperText="Banco donde recibe nómina o ingresos"
-            />
-            <Input
-              label="Número de cuenta"
-              value={financialData.bankAccount}
-              onChange={(e) => setFinancialData({ ...financialData, bankAccount: e.target.value })}
-              placeholder="0123456789"
-              helperText="Últimos 10 dígitos"
-            />
-            <Select
-              label="¿Tiene deudas actuales?"
-              value={financialData.hasDebts}
-              onChange={(e) => setFinancialData({ ...financialData, hasDebts: e.target.value })}
-              options={[
-                { value: 'si', label: 'Sí' },
-                { value: 'no', label: 'No' }
-              ]}
-            />
-            {financialData.hasDebts === 'si' && (
-              <Input
-                label="Pago mensual de deudas"
-                type="number"
-                value={financialData.monthlyDebts}
-                onChange={(e) => setFinancialData({ ...financialData, monthlyDebts: e.target.value })}
-                placeholder="5000"
-                helperText="Suma de todos los pagos mensuales"
-              />
-            )}
-            <Select
-              label="¿Cuenta con ahorros?"
-              value={financialData.hasSavings}
-              onChange={(e) => setFinancialData({ ...financialData, hasSavings: e.target.value })}
-              options={[
-                { value: 'si', label: 'Sí' },
-                { value: 'no', label: 'No' }
-              ]}
-              helperText="Para enganche o gastos iniciales"
-            />
-          </div>
-        </div>
-      )
-    }
-  ];
-  
+  const completedSections = progressSections.filter(Boolean).length;
+  const progressPct = Math.round((completedSections / 3) * 100);
+
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <div className="bg-white border-b border-gray-200">
-        <div className="max-w-6xl mx-auto px-6 py-6">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" onClick={onBack}>
-              <ArrowLeft className="w-5 h-5" />
+    <div className="min-vh-100 bg-light">
+      <div className="page-header">
+        <Container fluid="xl" className="py-3">
+          <div className="d-flex align-items-center gap-3">
+            <Button variant="outline-secondary" size="sm" onClick={onBack}>
+              <i className="bi bi-arrow-left" />
             </Button>
-            <div className="flex-1">
-              <h1 className="text-2xl font-semibold text-gray-900">Integración de Expediente</h1>
-              <p className="mt-1 text-sm text-gray-600">
-                Captura la información una sola vez - se reutilizará para todos los bancos
+            <div className="flex-grow-1">
+              <h1 className="fs-4 fw-semibold mb-0">Integración de Expediente</h1>
+              <p className="text-muted small mb-0">
+                Captura la información una sola vez — se reutilizará para todos los bancos
               </p>
             </div>
           </div>
-          <div className="mt-6">
-            <ProgressBar 
-              current={progress.current} 
-              total={progress.total} 
-              label="Progreso del expediente"
-            />
+          <div className="mt-3">
+            <div className="d-flex justify-content-between small text-muted mb-1">
+              <span>Progreso del expediente</span>
+              <span>{completedSections} / 3 secciones</span>
+            </div>
+            <ProgressBar now={progressPct} variant="primary" style={{ height: 8 }} />
           </div>
-        </div>
+        </Container>
       </div>
-      
-      <div className="max-w-6xl mx-auto px-6 py-8">
-        <Card>
-          <CardContent className="p-0">
-            <Tabs 
-              tabs={tabs} 
-              activeTab={activeTab} 
-              onTabChange={setActiveTab} 
-            />
-          </CardContent>
-          <CardFooter className="flex justify-between">
-            <Button variant="secondary" onClick={onBack}>
-              Regresar
+
+      <Container fluid="xl" className="py-4" style={{ maxWidth: 900 }}>
+        <Card className="shadow-sm">
+          <Card.Body className="p-0">
+            <Tabs defaultActiveKey="personal" className="px-3 pt-2" justify>
+              {/* Personal */}
+              <Tab eventKey="personal" title={<><i className="bi bi-person me-1" />Datos Personales</>}>
+                <div className="p-4">
+                  <p className="text-muted small mb-3">
+                    Información personal del cliente. Se utilizará para todos los bancos.
+                  </p>
+                  <Row className="g-3">
+                    <Col md={6}>
+                      <Form.Group>
+                        <Form.Label>RFC</Form.Label>
+                        <Form.Control
+                          value={personalData.rfc}
+                          onChange={(e) => setPersonalData({ ...personalData, rfc: e.target.value.toUpperCase() })}
+                          placeholder="XAXX010101000"
+                          maxLength={13}
+                        />
+                        <Form.Text className="text-muted">13 caracteres con homoclave</Form.Text>
+                      </Form.Group>
+                    </Col>
+                    <Col md={6}>
+                      <Form.Group>
+                        <Form.Label>CURP</Form.Label>
+                        <Form.Control
+                          value={personalData.curp}
+                          onChange={(e) => setPersonalData({ ...personalData, curp: e.target.value.toUpperCase() })}
+                          placeholder="XAXX010101HDFXXX00"
+                          maxLength={18}
+                        />
+                        <Form.Text className="text-muted">18 caracteres</Form.Text>
+                      </Form.Group>
+                    </Col>
+                    <Col md={6}>
+                      <Form.Group>
+                        <Form.Label>Fecha de nacimiento</Form.Label>
+                        <Form.Control
+                          type="date"
+                          value={personalData.birthdate}
+                          onChange={(e) => setPersonalData({ ...personalData, birthdate: e.target.value })}
+                        />
+                      </Form.Group>
+                    </Col>
+                    <Col md={6}>
+                      <Form.Group>
+                        <Form.Label>Teléfono</Form.Label>
+                        <Form.Control
+                          type="tel"
+                          value={personalData.phone}
+                          onChange={(e) => setPersonalData({ ...personalData, phone: e.target.value })}
+                          placeholder="5512345678"
+                        />
+                        <Form.Text className="text-muted">10 dígitos</Form.Text>
+                      </Form.Group>
+                    </Col>
+                    <Col md={6}>
+                      <Form.Group>
+                        <Form.Label>Correo electrónico</Form.Label>
+                        <Form.Control
+                          type="email"
+                          value={personalData.email}
+                          onChange={(e) => setPersonalData({ ...personalData, email: e.target.value })}
+                          placeholder="correo@ejemplo.com"
+                        />
+                      </Form.Group>
+                    </Col>
+                    <Col md={6}>
+                      <Form.Group>
+                        <Form.Label>Estado civil</Form.Label>
+                        <Form.Select
+                          value={personalData.maritalStatus}
+                          onChange={(e) => setPersonalData({ ...personalData, maritalStatus: e.target.value })}
+                        >
+                          <option value="">Selecciona...</option>
+                          <option value="soltero">Soltero(a)</option>
+                          <option value="casado">Casado(a)</option>
+                          <option value="union-libre">Unión libre</option>
+                          <option value="divorciado">Divorciado(a)</option>
+                          <option value="viudo">Viudo(a)</option>
+                        </Form.Select>
+                      </Form.Group>
+                    </Col>
+                  </Row>
+                </div>
+              </Tab>
+
+              {/* Laboral */}
+              <Tab eventKey="laboral" title={<><i className="bi bi-briefcase me-1" />Datos Laborales</>}>
+                <div className="p-4">
+                  <p className="text-muted small mb-3">Información laboral y de ingresos del cliente.</p>
+                  <Row className="g-3">
+                    <Col xs={12}>
+                      <Form.Group>
+                        <Form.Label>Empresa / Razón social</Form.Label>
+                        <Form.Control
+                          value={laboralData.company}
+                          onChange={(e) => setLaboralData({ ...laboralData, company: e.target.value })}
+                          placeholder="Nombre de la empresa"
+                        />
+                      </Form.Group>
+                    </Col>
+                    <Col md={6}>
+                      <Form.Group>
+                        <Form.Label>Puesto / Cargo</Form.Label>
+                        <Form.Control
+                          value={laboralData.position}
+                          onChange={(e) => setLaboralData({ ...laboralData, position: e.target.value })}
+                          placeholder="Gerente, Analista, etc."
+                        />
+                      </Form.Group>
+                    </Col>
+                    <Col md={6}>
+                      <Form.Group>
+                        <Form.Label>Antigüedad (años)</Form.Label>
+                        <Form.Control
+                          type="number"
+                          value={laboralData.seniority}
+                          onChange={(e) => setLaboralData({ ...laboralData, seniority: e.target.value })}
+                          placeholder="3"
+                        />
+                        <Form.Text className="text-muted">Años en la empresa actual</Form.Text>
+                      </Form.Group>
+                    </Col>
+                    <Col md={6}>
+                      <Form.Group>
+                        <Form.Label>Ingreso mensual neto</Form.Label>
+                        <Form.Control
+                          type="number"
+                          value={laboralData.monthlyIncome}
+                          onChange={(e) => setLaboralData({ ...laboralData, monthlyIncome: e.target.value })}
+                          placeholder="35000"
+                        />
+                        <Form.Text className="text-muted">Ingreso neto después de deducciones</Form.Text>
+                      </Form.Group>
+                    </Col>
+                    <Col md={6}>
+                      <Form.Group>
+                        <Form.Label>Tipo de contratación</Form.Label>
+                        <Form.Select
+                          value={laboralData.employmentType}
+                          onChange={(e) => setLaboralData({ ...laboralData, employmentType: e.target.value })}
+                        >
+                          <option value="">Selecciona...</option>
+                          <option value="planta">Planta / Base</option>
+                          <option value="contrato">Por contrato</option>
+                          <option value="temporal">Temporal</option>
+                          <option value="independiente">Independiente</option>
+                        </Form.Select>
+                      </Form.Group>
+                    </Col>
+                  </Row>
+                </div>
+              </Tab>
+
+              {/* Financial */}
+              <Tab eventKey="financial" title={<><i className="bi bi-bank me-1" />Datos Financieros</>}>
+                <div className="p-4">
+                  <p className="text-muted small mb-3">Información bancaria y situación financiera del cliente.</p>
+                  <Row className="g-3">
+                    <Col md={6}>
+                      <Form.Group>
+                        <Form.Label>Banco principal</Form.Label>
+                        <Form.Select
+                          value={financialData.bank}
+                          onChange={(e) => setFinancialData({ ...financialData, bank: e.target.value })}
+                        >
+                          <option value="">Selecciona...</option>
+                          <option value="bbva">BBVA</option>
+                          <option value="santander">Santander</option>
+                          <option value="banamex">Citibanamex</option>
+                          <option value="banorte">Banorte</option>
+                          <option value="scotiabank">Scotiabank</option>
+                          <option value="hsbc">HSBC</option>
+                        </Form.Select>
+                        <Form.Text className="text-muted">Banco donde recibe nómina o ingresos</Form.Text>
+                      </Form.Group>
+                    </Col>
+                    <Col md={6}>
+                      <Form.Group>
+                        <Form.Label>Número de cuenta</Form.Label>
+                        <Form.Control
+                          value={financialData.bankAccount}
+                          onChange={(e) => setFinancialData({ ...financialData, bankAccount: e.target.value })}
+                          placeholder="0123456789"
+                        />
+                        <Form.Text className="text-muted">Últimos 10 dígitos</Form.Text>
+                      </Form.Group>
+                    </Col>
+                    <Col md={6}>
+                      <Form.Group>
+                        <Form.Label>¿Tiene deudas actuales?</Form.Label>
+                        <Form.Select
+                          value={financialData.hasDebts}
+                          onChange={(e) => setFinancialData({ ...financialData, hasDebts: e.target.value })}
+                        >
+                          <option value="">Selecciona...</option>
+                          <option value="si">Sí</option>
+                          <option value="no">No</option>
+                        </Form.Select>
+                      </Form.Group>
+                    </Col>
+                    {financialData.hasDebts === 'si' && (
+                      <Col md={6}>
+                        <Form.Group>
+                          <Form.Label>Pago mensual de deudas</Form.Label>
+                          <Form.Control
+                            type="number"
+                            value={financialData.monthlyDebts}
+                            onChange={(e) => setFinancialData({ ...financialData, monthlyDebts: e.target.value })}
+                            placeholder="5000"
+                          />
+                          <Form.Text className="text-muted">Suma de todos los pagos mensuales</Form.Text>
+                        </Form.Group>
+                      </Col>
+                    )}
+                    <Col md={6}>
+                      <Form.Group>
+                        <Form.Label>¿Cuenta con ahorros?</Form.Label>
+                        <Form.Select
+                          value={financialData.hasSavings}
+                          onChange={(e) => setFinancialData({ ...financialData, hasSavings: e.target.value })}
+                        >
+                          <option value="">Selecciona...</option>
+                          <option value="si">Sí</option>
+                          <option value="no">No</option>
+                        </Form.Select>
+                        <Form.Text className="text-muted">Para enganche o gastos iniciales</Form.Text>
+                      </Form.Group>
+                    </Col>
+                  </Row>
+                </div>
+              </Tab>
+            </Tabs>
+          </Card.Body>
+          <Card.Footer className="bg-white d-flex justify-content-between">
+            <Button variant="outline-secondary" onClick={onBack}>
+              <i className="bi bi-arrow-left me-2" />Regresar
             </Button>
             <Button variant="primary" onClick={onNext}>
-              Continuar a documentos
+              Continuar a documentos<i className="bi bi-arrow-right ms-2" />
             </Button>
-          </CardFooter>
+          </Card.Footer>
         </Card>
-      </div>
+      </Container>
     </div>
   );
 }

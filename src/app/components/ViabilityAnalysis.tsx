@@ -1,9 +1,6 @@
-import React, { useState } from 'react';
-import { ArrowLeft, CheckCircle2, AlertTriangle, XCircle, FileText } from 'lucide-react';
-import { Button } from './ui/Button';
-import { Card, CardHeader, CardContent, CardFooter } from './ui/Card';
-import { Badge } from './ui/Badge';
-import { ClientData } from './NewClient';
+import { useMemo, useState } from 'react';
+import { Container, Card, Button, Badge, Alert, Form, Row, Col } from 'react-bootstrap';
+import { ClientData } from '../../store/clientStore';
 
 interface ViabilityAnalysisProps {
   clientData: ClientData;
@@ -11,195 +8,149 @@ interface ViabilityAnalysisProps {
   onNext: () => void;
 }
 
+type Viability = 'viable' | 'conObservaciones' | 'noViable';
+
+const INCOME_LEVELS: Record<string, string> = {
+  '0-15000':      'Menos de $15,000',
+  '15000-30000':  '$15,000 – $30,000',
+  '30000-50000':  '$30,000 – $50,000',
+  '50000-100000': '$50,000 – $100,000',
+  '100000+':      'Más de $100,000',
+};
+
+function calculateViability(amount: string, incomeLevel: string): Viability {
+  const amt = parseFloat(amount);
+  if (incomeLevel === '100000+'      && amt <= 5000000) return 'viable';
+  if (incomeLevel === '50000-100000' && amt <= 3000000) return 'viable';
+  if (incomeLevel === '30000-50000'  && amt <= 2000000) return 'conObservaciones';
+  if (incomeLevel === '15000-30000'  && amt <= 1000000) return 'conObservaciones';
+  return 'noViable';
+}
+
+const VIABILITY_CONFIG: Record<Viability, { variant: string; badgeBg: string; icon: string; title: string; description: string }> = {
+  viable: {
+    variant:     'success',
+    badgeBg:     'success',
+    icon:        'bi-check-circle-fill',
+    title:       'Perfil Viable',
+    description: 'El perfil del cliente cumple con los criterios básicos para solicitar el crédito hipotecario.',
+  },
+  conObservaciones: {
+    variant:     'warning',
+    badgeBg:     'warning',
+    icon:        'bi-exclamation-triangle-fill',
+    title:       'Viable con Observaciones',
+    description: 'El perfil es viable pero requiere análisis adicional o documentación complementaria.',
+  },
+  noViable: {
+    variant:     'danger',
+    badgeBg:     'danger',
+    icon:        'bi-x-circle-fill',
+    title:       'Perfil No Viable',
+    description: 'El perfil del cliente no cumple con los criterios básicos. Se recomienda revisar las condiciones.',
+  },
+};
+
 export function ViabilityAnalysis({ clientData, onBack, onNext }: ViabilityAnalysisProps) {
-  const [viability, setViability] = useState<'viable' | 'conObservaciones' | 'noViable'>('viable');
   const [comments, setComments] = useState('');
-  
-  // Simple viability calculation based on income level and amount
-  const calculateViability = (): 'viable' | 'conObservaciones' | 'noViable' => {
-    const amount = parseFloat(clientData.amount);
-    const incomeRange = clientData.incomeLevel;
-    
-    if (incomeRange === '100000+' && amount <= 5000000) return 'viable';
-    if (incomeRange === '50000-100000' && amount <= 3000000) return 'viable';
-    if (incomeRange === '30000-50000' && amount <= 2000000) return 'conObservaciones';
-    if (incomeRange === '15000-30000' && amount <= 1000000) return 'conObservaciones';
-    
-    return 'noViable';
-  };
-  
-  React.useEffect(() => {
-    setViability(calculateViability());
-  }, []);
-  
-  const viabilityInfo = {
-    viable: {
-      icon: CheckCircle2,
-      color: 'text-green-600',
-      bgColor: 'bg-green-50',
-      borderColor: 'border-green-200',
-      title: 'Perfil Viable',
-      description: 'El perfil del cliente cumple con los criterios básicos para solicitar el crédito hipotecario.'
-    },
-    conObservaciones: {
-      icon: AlertTriangle,
-      color: 'text-yellow-600',
-      bgColor: 'bg-yellow-50',
-      borderColor: 'border-yellow-200',
-      title: 'Viable con Observaciones',
-      description: 'El perfil es viable pero requiere análisis adicional o documentación complementaria.'
-    },
-    noViable: {
-      icon: XCircle,
-      color: 'text-red-600',
-      bgColor: 'bg-red-50',
-      borderColor: 'border-red-200',
-      title: 'Perfil No Viable',
-      description: 'El perfil del cliente no cumple con los criterios básicos. Se recomienda revisar las condiciones.'
-    }
-  };
-  
-  const info = viabilityInfo[viability];
-  const Icon = info.icon;
-  
-  const formatAmount = (amount: string) => {
-    return `$${parseFloat(amount).toLocaleString('es-MX')}`;
-  };
-  
-  const getIncomeLevelLabel = (level: string) => {
-    const labels: Record<string, string> = {
-      '0-15000': 'Menos de $15,000',
-      '15000-30000': '$15,000 - $30,000',
-      '30000-50000': '$30,000 - $50,000',
-      '50000-100000': '$50,000 - $100,000',
-      '100000+': 'Más de $100,000'
-    };
-    return labels[level] || level;
-  };
-  
+  const viability = useMemo(
+    () => calculateViability(clientData.amount, clientData.incomeLevel),
+    [clientData.amount, clientData.incomeLevel]
+  );
+  const cfg = VIABILITY_CONFIG[viability];
+
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <div className="bg-white border-b border-gray-200">
-        <div className="max-w-4xl mx-auto px-6 py-6">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" onClick={onBack}>
-              <ArrowLeft className="w-5 h-5" />
+    <div className="min-vh-100 bg-light">
+      <div className="page-header">
+        <Container fluid="xl" className="py-3">
+          <div className="d-flex align-items-center gap-3">
+            <Button variant="outline-secondary" size="sm" onClick={onBack}>
+              <i className="bi bi-arrow-left" />
             </Button>
             <div>
-              <h1 className="text-2xl font-semibold text-gray-900">Análisis Preliminar de Viabilidad</h1>
-              <p className="mt-1 text-sm text-gray-600">{clientData.name}</p>
+              <h1 className="fs-4 fw-semibold mb-0">Análisis Preliminar de Viabilidad</h1>
+              <p className="text-muted small mb-0">{clientData.name}</p>
             </div>
           </div>
-        </div>
+        </Container>
       </div>
-      
-      <div className="max-w-4xl mx-auto px-6 py-8 space-y-6">
-        {/* Summary Card */}
-        <Card>
-          <CardHeader>
-            <h2 className="font-semibold text-gray-900">Resumen de información capturada</h2>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Cliente</p>
-                <p className="text-base text-gray-900 mt-1">{clientData.name}</p>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-gray-600">Monto solicitado</p>
-                <p className="text-base text-gray-900 mt-1">{formatAmount(clientData.amount)}</p>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-gray-600">Actividad laboral</p>
-                <p className="text-base text-gray-900 mt-1 capitalize">{clientData.occupation}</p>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-gray-600">Nivel de ingresos</p>
-                <p className="text-base text-gray-900 mt-1">{getIncomeLevelLabel(clientData.incomeLevel)}</p>
-              </div>
-              <div className="md:col-span-2">
-                <p className="text-sm font-medium text-gray-600">Comprobación de ingresos</p>
-                <p className="text-base text-gray-900 mt-1 capitalize">{clientData.incomeProof.replace('-', ' ')}</p>
-              </div>
-            </div>
-          </CardContent>
+
+      <Container fluid="xl" className="py-4" style={{ maxWidth: 800 }}>
+        {/* Summary */}
+        <Card className="shadow-sm mb-3">
+          <Card.Header className="bg-white fw-semibold">Resumen de información capturada</Card.Header>
+          <Card.Body>
+            <Row className="g-3">
+              {[
+                { label: 'Cliente',                value: clientData.name },
+                { label: 'Monto solicitado',       value: `$${parseFloat(clientData.amount).toLocaleString('es-MX')}` },
+                { label: 'Actividad laboral',      value: clientData.occupation },
+                { label: 'Nivel de ingresos',      value: INCOME_LEVELS[clientData.incomeLevel] ?? clientData.incomeLevel },
+                { label: 'Comprobación',            value: clientData.incomeProof.replace('-', ' '), wide: true },
+              ].map((item) => (
+                <Col key={item.label} xs={12} md={item.wide ? 12 : 6}>
+                  <p className="text-muted small mb-0">{item.label}</p>
+                  <p className="fw-medium mb-0 text-capitalize">{item.value}</p>
+                </Col>
+              ))}
+            </Row>
+          </Card.Body>
         </Card>
-        
-        {/* Viability Indicator */}
-        <Card className={`border-2 ${info.borderColor} ${info.bgColor}`}>
-          <CardContent className="py-8">
-            <div className="flex items-start gap-4">
-              <div className={`p-3 rounded-full ${info.bgColor} border ${info.borderColor}`}>
-                <Icon className={`w-8 h-8 ${info.color}`} />
-              </div>
-              <div className="flex-1">
-                <div className="flex items-center gap-3">
-                  <h3 className="text-xl font-semibold text-gray-900">{info.title}</h3>
-                  <Badge variant={viability}>
-                    {viability === 'viable' ? 'Viable' : viability === 'conObservaciones' ? 'Con observaciones' : 'No viable'}
-                  </Badge>
-                </div>
-                <p className="mt-2 text-gray-700">{info.description}</p>
-                
-                {viability === 'conObservaciones' && (
-                  <div className="mt-4 p-4 bg-white rounded-lg border border-yellow-200">
-                    <p className="text-sm font-medium text-gray-900 mb-2">Puntos a revisar:</p>
-                    <ul className="text-sm text-gray-700 space-y-1 list-disc list-inside">
-                      <li>Verificar capacidad de pago vs monto solicitado</li>
-                      <li>Solicitar documentación adicional de ingresos</li>
-                      <li>Evaluar historial crediticio</li>
-                    </ul>
-                  </div>
-                )}
-                
-                {viability === 'noViable' && (
-                  <div className="mt-4 p-4 bg-white rounded-lg border border-red-200">
-                    <p className="text-sm font-medium text-gray-900 mb-2">Recomendaciones:</p>
-                    <ul className="text-sm text-gray-700 space-y-1 list-disc list-inside">
-                      <li>Reducir el monto del crédito solicitado</li>
-                      <li>Evaluar opciones de co-acreditado</li>
-                      <li>Fortalecer el perfil financiero antes de aplicar</li>
-                    </ul>
-                  </div>
-                )}
-              </div>
+
+        {/* Viability result */}
+        <Alert variant={cfg.variant} className="d-flex align-items-start gap-3 mb-3 shadow-sm">
+          <i className={`bi ${cfg.icon} fs-3 mt-1`} />
+          <div className="flex-grow-1">
+            <div className="d-flex align-items-center gap-2 mb-1">
+              <strong className="fs-5">{cfg.title}</strong>
+              <Badge bg={cfg.badgeBg}>{cfg.title}</Badge>
             </div>
-          </CardContent>
-        </Card>
-        
-        {/* Advisor Comments */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <FileText className="w-5 h-5 text-gray-600" />
-              <h2 className="font-semibold text-gray-900">Comentarios del asesor</h2>
-            </div>
-            <p className="text-sm text-gray-600 mt-1">
-              Agrega observaciones o notas relevantes sobre este análisis
-            </p>
-          </CardHeader>
-          <CardContent>
-            <textarea
+            <p className="mb-0">{cfg.description}</p>
+
+            {viability === 'conObservaciones' && (
+              <ul className="mt-2 mb-0 small">
+                <li>Verificar capacidad de pago vs monto solicitado</li>
+                <li>Solicitar documentación adicional de ingresos</li>
+                <li>Evaluar historial crediticio</li>
+              </ul>
+            )}
+            {viability === 'noViable' && (
+              <ul className="mt-2 mb-0 small">
+                <li>Reducir el monto del crédito solicitado</li>
+                <li>Evaluar opciones de co-acreditado</li>
+                <li>Fortalecer el perfil financiero antes de aplicar</li>
+              </ul>
+            )}
+          </div>
+        </Alert>
+
+        {/* Comments */}
+        <Card className="shadow-sm mb-4">
+          <Card.Header className="bg-white">
+            <i className="bi bi-journal-text me-2 text-muted" />
+            <span className="fw-semibold">Comentarios del asesor</span>
+            <div className="text-muted small fw-normal">Agrega observaciones o notas relevantes</div>
+          </Card.Header>
+          <Card.Body>
+            <Form.Control
+              as="textarea"
+              rows={4}
               value={comments}
               onChange={(e) => setComments(e.target.value)}
               placeholder="Ejemplo: Cliente con buen historial laboral, ingresos estables en los últimos 3 años..."
-              rows={5}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             />
-          </CardContent>
+          </Card.Body>
         </Card>
-        
-        {/* Actions */}
-        <div className="flex justify-between">
-          <Button variant="secondary" onClick={onBack}>
-            Regresar
+
+        <div className="d-flex justify-content-between">
+          <Button variant="outline-secondary" onClick={onBack}>
+            <i className="bi bi-arrow-left me-2" />Regresar
           </Button>
           <Button variant="primary" onClick={onNext}>
-            Continuar a expediente
+            Continuar a expediente<i className="bi bi-arrow-right ms-2" />
           </Button>
         </div>
-      </div>
+      </Container>
     </div>
   );
 }

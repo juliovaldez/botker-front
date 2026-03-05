@@ -1,17 +1,74 @@
-import React, { useState } from 'react';
-import { ArrowLeft, CheckCircle2, AlertCircle } from 'lucide-react';
-import { Button } from './ui/Button';
-import { Card, CardHeader, CardContent, CardFooter } from './ui/Card';
-import { FileUpload } from './ui/FileUpload';
-import { ProgressBar } from './ui/ProgressBar';
+import { useState, useCallback } from 'react';
+import { Container, Card, Button, Badge, Alert, ProgressBar, Row, Col } from 'react-bootstrap';
+import { useDropzone } from 'react-dropzone';
+import { toast } from 'react-toastify';
+import clsx from 'clsx';
 
-interface Document {
+interface DocItem {
   id: string;
   label: string;
   status: 'pendiente' | 'validado' | 'error';
   fileName?: string;
-  observations?: string;
   required: boolean;
+}
+
+interface DropZoneProps {
+  doc: DocItem;
+  onFile: (id: string, file: File) => void;
+  onRemove: (id: string) => void;
+}
+
+function DocDropZone({ doc, onFile, onRemove }: DropZoneProps) {
+  const onDropAccepted = useCallback(
+    (files: File[]) => {
+      onFile(doc.id, files[0]);
+      toast.success(`"${files[0].name}" cargado correctamente`);
+    },
+    [doc.id, onFile]
+  );
+
+  const { getRootProps, getInputProps, isDragActive, isDragReject } = useDropzone({
+    onDropAccepted,
+    accept: { 'application/pdf': [], 'image/jpeg': [], 'image/png': [] },
+    maxSize: 10 * 1024 * 1024,
+    multiple: false,
+  });
+
+  if (doc.status === 'validado') {
+    return (
+      <div className="drop-zone file-attached d-flex align-items-center justify-content-between">
+        <span className="text-success fw-medium">
+          <i className="bi bi-file-earmark-check me-2" />
+          {doc.fileName}
+        </span>
+        <Button variant="outline-danger" size="sm" onClick={() => onRemove(doc.id)}>
+          <i className="bi bi-x" />
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      {...getRootProps()}
+      className={clsx('drop-zone', {
+        'drag-active': isDragActive && !isDragReject,
+        'drag-reject': isDragReject,
+      })}
+    >
+      <input {...getInputProps()} />
+      <i className="bi bi-cloud-upload fs-4 text-muted d-block mb-1" />
+      {isDragActive ? (
+        <span className="text-primary small">Suelta el archivo aquí…</span>
+      ) : (
+        <span className="text-muted small">
+          Arrastra un archivo o <span className="text-primary">haz clic</span> para seleccionar
+          <br />
+          PDF, JPG o PNG — máx. 10 MB
+        </span>
+      )}
+    </div>
+  );
 }
 
 interface DocumentReviewProps {
@@ -19,240 +76,138 @@ interface DocumentReviewProps {
   onNext: () => void;
 }
 
+const INITIAL_DOCS: DocItem[] = [
+  { id: 'id',      label: 'Identificación oficial vigente (INE/Pasaporte)',     status: 'pendiente', required: true },
+  { id: 'address', label: 'Comprobante de domicilio (no mayor a 3 meses)',      status: 'pendiente', required: true },
+  { id: 'income1', label: 'Comprobante de ingresos 1 (último mes)',             status: 'pendiente', required: true },
+  { id: 'income2', label: 'Comprobante de ingresos 2 (mes anterior)',           status: 'pendiente', required: true },
+  { id: 'income3', label: 'Comprobante de ingresos 3 (2 meses atrás)',         status: 'pendiente', required: true },
+  { id: 'bank1',   label: 'Estado de cuenta bancario 1',                       status: 'pendiente', required: true },
+  { id: 'bank2',   label: 'Estado de cuenta bancario 2',                       status: 'pendiente', required: true },
+  { id: 'bank3',   label: 'Estado de cuenta bancario 3',                       status: 'pendiente', required: true },
+  { id: 'tax',     label: 'Declaración anual de impuestos (opcional)',          status: 'pendiente', required: false },
+];
+
+const SECTIONS = [
+  { title: 'Identificación y domicilio',                  filter: (d: DocItem) => ['id', 'address'].includes(d.id) },
+  { title: 'Comprobantes de ingresos (últimos 3 meses)',  filter: (d: DocItem) => d.id.startsWith('income') },
+  { title: 'Estados de cuenta bancarios',                filter: (d: DocItem) => d.id.startsWith('bank') },
+  { title: 'Documentos fiscales (opcional)',             filter: (d: DocItem) => d.id === 'tax' },
+];
+
 export function DocumentReview({ onBack, onNext }: DocumentReviewProps) {
-  const [documents, setDocuments] = useState<Document[]>([
-    { id: 'id', label: 'Identificación oficial vigente (INE/Pasaporte)', status: 'pendiente', required: true },
-    { id: 'address', label: 'Comprobante de domicilio (no mayor a 3 meses)', status: 'pendiente', required: true },
-    { id: 'income1', label: 'Comprobante de ingresos 1 (último mes)', status: 'pendiente', required: true },
-    { id: 'income2', label: 'Comprobante de ingresos 2 (mes anterior)', status: 'pendiente', required: true },
-    { id: 'income3', label: 'Comprobante de ingresos 3 (2 meses atrás)', status: 'pendiente', required: true },
-    { id: 'bank1', label: 'Estado de cuenta bancario 1', status: 'pendiente', required: true },
-    { id: 'bank2', label: 'Estado de cuenta bancario 2', status: 'pendiente', required: true },
-    { id: 'bank3', label: 'Estado de cuenta bancario 3', status: 'pendiente', required: true },
-    { id: 'tax', label: 'Declaración anual de impuestos', status: 'pendiente', required: false }
-  ]);
-  
-  const handleFileSelect = (documentId: string, file: File) => {
-    setDocuments(prev => prev.map(doc => 
-      doc.id === documentId 
-        ? { ...doc, fileName: file.name, status: 'validado' as const }
-        : doc
-    ));
+  const [docs, setDocs] = useState<DocItem[]>(INITIAL_DOCS);
+
+  const handleFile = (id: string, file: File) => {
+    setDocs((prev) =>
+      prev.map((d) => (d.id === id ? { ...d, fileName: file.name, status: 'validado' } : d))
+    );
   };
-  
-  const handleRemoveFile = (documentId: string) => {
-    setDocuments(prev => prev.map(doc => 
-      doc.id === documentId 
-        ? { ...doc, fileName: undefined, status: 'pendiente' as const }
-        : doc
-    ));
+
+  const handleRemove = (id: string) => {
+    setDocs((prev) =>
+      prev.map((d) => (d.id === id ? { ...d, fileName: undefined, status: 'pendiente' } : d))
+    );
   };
-  
-  const handleObservationsChange = (documentId: string, value: string) => {
-    setDocuments(prev => prev.map(doc => 
-      doc.id === documentId 
-        ? { ...doc, observations: value }
-        : doc
-    ));
-  };
-  
-  const stats = {
-    total: documents.length,
-    validated: documents.filter(d => d.status === 'validado').length,
-    pending: documents.filter(d => d.status === 'pendiente').length,
-    error: documents.filter(d => d.status === 'error').length
-  };
-  
-  const requiredDocs = documents.filter(d => d.required);
-  const requiredCompleted = requiredDocs.filter(d => d.status === 'validado').length;
-  
+
+  const validated       = docs.filter((d) => d.status === 'validado').length;
+  const total           = docs.length;
+  const requiredDocs    = docs.filter((d) => d.required);
+  const requiredDone    = requiredDocs.filter((d) => d.status === 'validado').length;
+  const progressPct     = Math.round((validated / total) * 100);
+  const allRequiredDone = requiredDone >= requiredDocs.length;
+
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <div className="bg-white border-b border-gray-200">
-        <div className="max-w-6xl mx-auto px-6 py-6">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" onClick={onBack}>
-              <ArrowLeft className="w-5 h-5" />
+    <div className="min-vh-100 bg-light">
+      <div className="page-header">
+        <Container fluid="xl" className="py-3">
+          <div className="d-flex align-items-center gap-3">
+            <Button variant="outline-secondary" size="sm" onClick={onBack}>
+              <i className="bi bi-arrow-left" />
             </Button>
-            <div className="flex-1">
-              <h1 className="text-2xl font-semibold text-gray-900">Revisión y Carga Documental</h1>
-              <p className="mt-1 text-sm text-gray-600">
-                Sube y valida la documentación requerida para el expediente
-              </p>
+            <div className="flex-grow-1">
+              <h1 className="fs-4 fw-semibold mb-0">Revisión y Carga Documental</h1>
+              <p className="text-muted small mb-0">Sube y valida la documentación requerida</p>
             </div>
           </div>
-          <div className="mt-6">
-            <ProgressBar 
-              current={stats.validated} 
-              total={stats.total} 
-              label="Documentos completados"
-            />
+          <div className="mt-3">
+            <div className="d-flex justify-content-between small text-muted mb-1">
+              <span>Documentos completados</span>
+              <span>{validated} / {total}</span>
+            </div>
+            <ProgressBar now={progressPct} variant="primary" style={{ height: 8 }} />
           </div>
-        </div>
+        </Container>
       </div>
-      
-      <div className="max-w-6xl mx-auto px-6 py-8">
+
+      <Container fluid="xl" className="py-4" style={{ maxWidth: 900 }}>
         {/* Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-          <Card>
-            <CardContent className="py-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-green-100 rounded-lg">
-                  <CheckCircle2 className="w-5 h-5 text-green-600" />
-                </div>
-                <div>
-                  <p className="text-2xl font-semibold text-gray-900">{stats.validated}</p>
-                  <p className="text-sm text-gray-600">Validados</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="py-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-gray-100 rounded-lg">
-                  <AlertCircle className="w-5 h-5 text-gray-600" />
-                </div>
-                <div>
-                  <p className="text-2xl font-semibold text-gray-900">{stats.pending}</p>
-                  <p className="text-sm text-gray-600">Pendientes</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="py-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-red-100 rounded-lg">
-                  <AlertCircle className="w-5 h-5 text-red-600" />
-                </div>
-                <div>
-                  <p className="text-2xl font-semibold text-gray-900">{stats.error}</p>
-                  <p className="text-sm text-gray-600">Con error</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-        
-        {/* Required Documents Alert */}
-        {requiredCompleted < requiredDocs.length && (
-          <Card className="mb-6 border-yellow-200 bg-yellow-50">
-            <CardContent className="py-4">
-              <div className="flex items-start gap-3">
-                <AlertCircle className="w-5 h-5 text-yellow-600 mt-0.5" />
-                <div>
-                  <p className="font-medium text-gray-900">Documentos obligatorios pendientes</p>
-                  <p className="text-sm text-gray-700 mt-1">
-                    Faltan {requiredDocs.length - requiredCompleted} documentos obligatorios por cargar.
-                    Estos documentos son requeridos para continuar con el proceso.
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-        
-        {/* Documents */}
-        <Card>
-          <CardHeader>
-            <h2 className="font-semibold text-gray-900">Documentos</h2>
-            <p className="text-sm text-gray-600 mt-1">
-              Sube los documentos en formato PDF, JPG o PNG. Máximo 10MB por archivo.
-            </p>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            {/* Identification Section */}
+        <Row className="g-3 mb-3">
+          {[
+            { icon: 'bi-check-circle-fill text-success', value: validated,             label: 'Validados' },
+            { icon: 'bi-clock text-warning',              value: total - validated,     label: 'Pendientes' },
+            { icon: 'bi-shield-check text-primary',       value: requiredDone,          label: 'Obligatorios' },
+          ].map((s) => (
+            <Col key={s.label} xs={4}>
+              <Card className="shadow-sm text-center py-3">
+                <i className={`bi ${s.icon} fs-4 mb-1`} />
+                <div className="fs-4 fw-semibold">{s.value}</div>
+                <div className="text-muted small">{s.label}</div>
+              </Card>
+            </Col>
+          ))}
+        </Row>
+
+        {!allRequiredDone && (
+          <Alert variant="warning" className="d-flex gap-2 align-items-start mb-3">
+            <i className="bi bi-exclamation-triangle-fill mt-1" />
             <div>
-              <h3 className="font-medium text-gray-900 mb-4">Identificación y domicilio</h3>
-              <div className="space-y-4">
-                {documents.filter(d => ['id', 'address'].includes(d.id)).map(doc => (
-                  <FileUpload
-                    key={doc.id}
-                    label={doc.label}
-                    status={doc.status}
-                    fileName={doc.fileName}
-                    observations={doc.observations}
-                    onFileSelect={(file) => handleFileSelect(doc.id, file)}
-                    onRemove={() => handleRemoveFile(doc.id)}
-                    onObservationsChange={(value) => handleObservationsChange(doc.id, value)}
-                  />
-                ))}
+              <strong>Documentos obligatorios pendientes</strong>
+              <div className="small">
+                Faltan {requiredDocs.length - requiredDone} documentos obligatorios. Son requeridos para continuar.
               </div>
             </div>
-            
-            {/* Income Section */}
-            <div className="pt-6 border-t border-gray-200">
-              <h3 className="font-medium text-gray-900 mb-4">Comprobantes de ingresos (últimos 3 meses)</h3>
-              <div className="space-y-4">
-                {documents.filter(d => d.id.startsWith('income')).map(doc => (
-                  <FileUpload
-                    key={doc.id}
-                    label={doc.label}
-                    status={doc.status}
-                    fileName={doc.fileName}
-                    observations={doc.observations}
-                    onFileSelect={(file) => handleFileSelect(doc.id, file)}
-                    onRemove={() => handleRemoveFile(doc.id)}
-                    onObservationsChange={(value) => handleObservationsChange(doc.id, value)}
-                  />
-                ))}
+          </Alert>
+        )}
+
+        <Card className="shadow-sm">
+          <Card.Header className="bg-white fw-semibold">
+            Documentos
+            <div className="text-muted small fw-normal">PDF, JPG o PNG — máx. 10 MB por archivo</div>
+          </Card.Header>
+          <Card.Body className="p-4">
+            {SECTIONS.map((section, idx) => (
+              <div key={section.title} className={idx > 0 ? 'pt-4 mt-4 border-top' : ''}>
+                <h6 className="fw-semibold text-muted text-uppercase small mb-3">{section.title}</h6>
+                <Row className="g-3">
+                  {docs.filter(section.filter).map((doc) => (
+                    <Col key={doc.id} xs={12}>
+                      <div className="d-flex align-items-start gap-2">
+                        <div className="flex-grow-1">
+                          <div className="small fw-medium mb-1">
+                            {doc.label}
+                            {doc.required && <Badge bg="secondary" className="ms-2 fw-normal">Obligatorio</Badge>}
+                            {doc.status === 'validado' && <Badge bg="success" className="ms-2 fw-normal">Validado</Badge>}
+                          </div>
+                          <DocDropZone doc={doc} onFile={handleFile} onRemove={handleRemove} />
+                        </div>
+                      </div>
+                    </Col>
+                  ))}
+                </Row>
               </div>
-            </div>
-            
-            {/* Bank Statements Section */}
-            <div className="pt-6 border-t border-gray-200">
-              <h3 className="font-medium text-gray-900 mb-4">Estados de cuenta bancarios (últimos 3 meses)</h3>
-              <div className="space-y-4">
-                {documents.filter(d => d.id.startsWith('bank')).map(doc => (
-                  <FileUpload
-                    key={doc.id}
-                    label={doc.label}
-                    status={doc.status}
-                    fileName={doc.fileName}
-                    observations={doc.observations}
-                    onFileSelect={(file) => handleFileSelect(doc.id, file)}
-                    onRemove={() => handleRemoveFile(doc.id)}
-                    onObservationsChange={(value) => handleObservationsChange(doc.id, value)}
-                  />
-                ))}
-              </div>
-            </div>
-            
-            {/* Tax Section */}
-            <div className="pt-6 border-t border-gray-200">
-              <h3 className="font-medium text-gray-900 mb-4">Documentos fiscales (opcional)</h3>
-              <div className="space-y-4">
-                {documents.filter(d => d.id === 'tax').map(doc => (
-                  <FileUpload
-                    key={doc.id}
-                    label={doc.label}
-                    status={doc.status}
-                    fileName={doc.fileName}
-                    observations={doc.observations}
-                    onFileSelect={(file) => handleFileSelect(doc.id, file)}
-                    onRemove={() => handleRemoveFile(doc.id)}
-                    onObservationsChange={(value) => handleObservationsChange(doc.id, value)}
-                  />
-                ))}
-              </div>
-            </div>
-          </CardContent>
-          <CardFooter className="flex justify-between">
-            <Button variant="secondary" onClick={onBack}>
-              Regresar
+            ))}
+          </Card.Body>
+          <Card.Footer className="bg-white d-flex justify-content-between">
+            <Button variant="outline-secondary" onClick={onBack}>
+              <i className="bi bi-arrow-left me-2" />Regresar
             </Button>
-            <Button 
-              variant="primary" 
-              onClick={onNext}
-              disabled={requiredCompleted < requiredDocs.length}
-            >
-              Continuar a perfilamiento
+            <Button variant="primary" onClick={onNext} disabled={!allRequiredDone}>
+              Continuar a perfilamiento<i className="bi bi-arrow-right ms-2" />
             </Button>
-          </CardFooter>
+          </Card.Footer>
         </Card>
-      </div>
+      </Container>
     </div>
   );
 }
